@@ -1,0 +1,25 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "forwarder"
+main = "src/index.ts"
+compatibility_date = "2024-12-18"
+compatibility_flags = ["nodejs_compat"]
+
+# Workers Logs
+# Docs: https://developers.cloudflare.com/workers/observability/logs/workers-logs/
+# Configuration: https://developers.cloudflare.com/workers/observability/logs/workers-logs/#enable-workers-logs
+[observability]
+enabled = true
+
+
+[[d1_databases]]
+binding = "DB"
+database_name = "db"
+database_id = "yourdbid"
+
+[vars] 
+TELEGRAM_BOT_TOKEN="yourbottoken" 
+TELEGRAM_BOT_USERNAME="yourbotusername"
+SERVER_URL='https://yourdomain.yourworker.workers.dev'
+MASTER_WEBHOOK_PATH='master'
+ADMINS=[12345]
+LOG_CHAT=-100321
