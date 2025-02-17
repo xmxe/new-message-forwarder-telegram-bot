@@ -188,7 +188,7 @@ src/
 
 1. Depoyu klonlayın
 2. Bağımlılıkları yükleyin: `npm install`
-3. @BotFather ile bir test botu oluşturun
+3. [@BotFather](https://t.me/botfather) ile bir test botu oluşturun
 4. `.dev.vars.example` dosyasını `.dev.vars` olarak kopyalayın ve test botu bilgilerinizi doldurun
 5. Geliştirme sunucusunu başlatın: `npm run dev`
 

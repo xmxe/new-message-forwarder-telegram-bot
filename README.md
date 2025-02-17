@@ -188,7 +188,7 @@ src/
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Create a test bot with @BotFather
+3. Create a test bot with [@BotFather](https://t.me/botfather)
 4. Copy `.dev.vars.example` to `.dev.vars` and fill in your test bot details
 5. Start development server: `npm run dev`
 
