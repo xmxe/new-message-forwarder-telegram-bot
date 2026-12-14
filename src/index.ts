@@ -16,25 +16,28 @@
  */
 
 import { Env } from './types';
-import { initializeDatabase } from './database';
+import { initializeDatabase, updateCloudflareRequests } from './database';
 import { handleWebhook } from './handlers';
-import { updateCloudflareRequests } from './database';
 
 export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
-		const { pathname } = new URL(request.url);
-		
+	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+		const url = new URL(request.url);
+		const { pathname } = url;
+
 		if (pathname === "/init") {
+			// /init 会重设 webhook, 用 webhook secret 当调用口令, 防止陌生人反复触发
+			if (!env.TELEGRAM_WEBHOOK_SECRET || url.searchParams.get('secret') !== env.TELEGRAM_WEBHOOK_SECRET) {
+				return new Response('Forbidden: call /init?secret=<TELEGRAM_WEBHOOK_SECRET>', { status: 403 });
+			}
 			return initializeDatabase(env);
 		}
 
 		await updateCloudflareRequests(env);
-		
+
 		if (pathname === `/${env.MASTER_WEBHOOK_PATH}`) {
-			return handleWebhook(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_BOT_USERNAME, env, request);
+			return handleWebhook(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_BOT_USERNAME, env, request, ctx);
 		}
-		
+
 		return new Response('Invalid request', { status: 400 });
 	},
 } satisfies ExportedHandler<Env>;
-

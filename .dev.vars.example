@@ -1,0 +1,10 @@
+# Copy this file to `.dev.vars` for local development (`npm run dev`).
+# `.dev.vars` is git-ignored — never commit real tokens or secrets.
+
+TELEGRAM_BOT_TOKEN="123456789:replace-with-your-test-bot-token"
+TELEGRAM_BOT_USERNAME="your_test_bot"
+TELEGRAM_WEBHOOK_SECRET="replace-with-a-random-secret"
+ADMINS="123456789"
+SERVER_URL="http://localhost:8787"
+MASTER_WEBHOOK_PATH="local-webhook"
+LOG_CHAT="123456789"

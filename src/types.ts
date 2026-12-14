@@ -19,10 +19,12 @@ export interface Env {
     DB: D1Database;
     TELEGRAM_BOT_TOKEN: string;
     TELEGRAM_BOT_USERNAME: string;
-    ADMINS: number[];
+    ADMINS: number[] | string;
     SERVER_URL: string;
     MASTER_WEBHOOK_PATH: string;
     LOG_CHAT: number;
+    /** 必填: webhook 校验请求头 X-Telegram-Bot-Api-Secret-Token, 同时作为 /init?secret=... 的调用口令 */
+    TELEGRAM_WEBHOOK_SECRET: string;
 }
 
 export interface WebhookResponse {

@@ -5,8 +5,8 @@ A powerful Telegram bot built on Cloudflare Workers that automatically forwards 
 ## ✨ Features
 
 - 🔁 Forward messages between multiple Telegram channels or groups
-- 🎯 Filter messages by type (text, photos, videos, documents, audio)
-- 🔐 Secure permission management and admin controls
+- 🎯 Filter messages by type (text, photos, videos, documents, audio, albums)
+- 🔐 Secure permission management and admin controls (webhook secret + admin allowlist)
 - 📊 Track forwarding statistics and history
 - 💾 Import/Export forwarding rules as JSON
 - ⚡ High performance with Cloudflare Workers
@@ -70,37 +70,49 @@ A powerful Telegram bot built on Cloudflare Workers that automatically forwards 
    database_id = "your-database-id"
    ```
 
+   > Do not put `TELEGRAM_BOT_TOKEN` or `TELEGRAM_WEBHOOK_SECRET` in `wrangler.toml` — configure them as secrets in the next step so they never end up in git.
+
 3. Set up secrets:
    ```bash
    wrangler secret put TELEGRAM_BOT_TOKEN
-   wrangler secret put ADMINS # Comma-separated list of admin Telegram IDs
+   wrangler secret put TELEGRAM_WEBHOOK_SECRET  # REQUIRED: verifies Telegram requests and protects /init
+   wrangler secret put ADMINS                  # Comma-separated list of admin Telegram IDs
    ```
+   `TELEGRAM_WEBHOOK_SECRET` is mandatory. Without it the worker rejects every webhook with `403` (sending a bot token there would be unsafe).
+   Telegram only accepts `A-Z a-z 0-9 _ -` and up to 256 characters for this value.
 
 4. Deploy the worker:
    ```bash
    npm run deploy
    ```
 
-5. Initialize the bot:
+5. Initialize the bot (creates the tables and registers the webhook):
    ```bash
-   curl https://your-worker.workers.dev/init
+   curl "https://your-worker.workers.dev/init?secret=YOUR_WEBHOOK_SECRET"
    ```
+   Expected response: `OK`. If you see `ERR: ...` and a non-2xx status, the message tells you what is missing.
+
+   > **Upgrading from an older version?** Run `/init` again after deploying. New tables
+   > (`pending_clear`, `failure_alerts`, `processed_updates`) are created by `/init`, and the
+   > webhook must be re-registered with the secret token.
 
 ## 📝 Usage
 
 ### Bot Commands
 
-| Command   | Description                     |
-|-----------|---------------------------------|
-| `/help`   | Show help message               |
-| `/set`    | Set forwarding rules             |
-| `/unset`  | Remove forwarding rules          |
-| `/list`   | Show active rules                |
-| `/check`  | Check channel details            |
-| `/export` | Export rules as JSON            |
-| `/import` | Import rules from JSON          |
-| `/stats`  | View statistics                 |
-| `/id`     | Get your Telegram user ID       |
+| Command   | Description                                                        |
+|-----------|--------------------------------------------------------------------|
+| `/help`   | Show help message                                                  |
+| `/set`    | Set forwarding rules (`/set <sourceID> <destIDs> <types>`)         |
+| `/unset`  | Remove forwarding rules                                            |
+| `/list`   | Show active rules                                                  |
+| `/check`  | Check channel details                                              |
+| `/export` | Export rules as a `.json` file                                     |
+| `/import` | Import rules (reply to the exported `.json` file with `/import`)   |
+| `/clear`  | Request clearing ALL rules (starts a 10-minute confirmation window)|
+| `/confirm`| Confirm the pending `/clear` within 10 minutes                     |
+| `/stats`  | View statistics                                                    |
+| `/id`     | Get the current chat/user ID (available to everyone)               |
 
 ### Ready Command Texts for BotFather
 
@@ -130,8 +142,10 @@ To easily set up your bot, you can use the following command texts to copy and p
    check - Check channel details
    export - Export rules as JSON
    import - Import rules from JSON
+   clear - Clear all forwarding rules (needs confirmation)
+   confirm - Confirm the pending clear
    stats - View statistics
-   id - Get your Telegram user ID
+   id - Get the current chat/user ID
    ```
 
 ### Message Type Filters
@@ -143,6 +157,13 @@ The bot supports filtering messages by type using these codes:
 - `a` - Audio files
 - `d` - Documents
 - `t` - Text messages
+- `m` - Albums (media groups)
+
+How album forwarding works: Telegram delivers every item of an album as a separate
+update sharing the same `media_group_id`. The bot forwards each item, so an album shows
+up in the destination as individual messages (Telegram bots cannot re-group copied
+messages). An album photo also matches `p`, and an album video also matches `v` — you
+only need `m` if you want to target album items specifically.
 
 ### Examples
 
@@ -164,6 +185,11 @@ The bot supports filtering messages by type using these codes:
 - **Forward videos, photos, and audio files from one channel to multiple channels:**
   ```
   /set -100123456789 -100987654321,-100111222333,-100333444555 vpad
+  ```
+
+- **Forward everything including albums (multiple destinations are comma-separated, no spaces):**
+  ```
+  /set -100123456789 -100987654321,-100111222333 vpadtm
   ```
 
 ## 🏗️ Project Structure
@@ -189,16 +215,20 @@ src/
 1. Clone the repository
 2. Install dependencies: `npm install`
 3. Create a test bot with [@BotFather](https://t.me/botfather)
-4. Copy `.dev.vars.example` to `.dev.vars` and fill in your test bot details
-5. Start development server: `npm run dev`
+4. Copy `sample.wrangler.toml` to `wrangler.toml` and fill in your D1 database ID and public URL
+5. Copy `.dev.vars.example` to `.dev.vars` and fill in your test bot details
+   (`.dev.vars` overrides `[vars]` for `wrangler dev`; it is git-ignored — never commit it)
+6. Start development server: `npm run dev`
 
-### Running tests
+`vitest.config.mts` reads `wrangler.toml`, so tests need that file to exist as well.
+
+### Running tests and type checks
 
 ```bash
-npm test
-```
-```bash
-npm run build
+npm test                          # vitest (watch mode)
+npx vitest run                    # vitest, single run
+npx tsc --noEmit                  # type check
+npx vitest run test/index.spec.ts # single test file
 ```
 
 ## 📚 API Documentation
@@ -225,47 +255,100 @@ CREATE TABLE stats (
 );
 ```
 
-#### Bot Table
+#### Bot Table (Cloudflare request counter)
 
 ```sql
 CREATE TABLE bot (
-   cloudflare_requests INTEGER,
-   cloudflare_last_reset_date INTEGER
+   id INTEGER PRIMARY KEY DEFAULT 0,
+   cloudflare_requests INTEGER DEFAULT 0,
+   cloudflare_last_reset_date INTEGER DEFAULT 0
+);
+```
+
+#### Pending Clear Table (`/clear` → `/confirm` window)
+
+```sql
+CREATE TABLE pending_clear (
+   id INTEGER PRIMARY KEY DEFAULT 0,
+   created_at INTEGER DEFAULT 0
+);
+```
+
+#### Failure Alerts Table (throttles forward-failure warnings)
+
+```sql
+CREATE TABLE failure_alerts (
+   source_id INTEGER NOT NULL,
+   destination_id TEXT NOT NULL,
+   alerted_at INTEGER NOT NULL,
+   PRIMARY KEY (source_id, destination_id)
+);
+```
+
+#### Processed Updates Table (deduplicates Telegram retries)
+
+```sql
+CREATE TABLE processed_updates (
+   update_id INTEGER PRIMARY KEY,
+   created_at INTEGER NOT NULL
 );
 ```
 
 
 ### Environment Variables
 
-| Variable                  | Description                          |
-|---------------------------|--------------------------------------|
-| `TELEGRAM_BOT_TOKEN`      | Your bot's API token                 |
-| `TELEGRAM_BOT_USERNAME`   | Bot's username                       |
-| `ADMINS`                  | Comma-separated list of admin user IDs |
-| `SERVER_URL`              | Your worker's URL                   |
-| `MASTER_WEBHOOK_PATH`     | Secret path for webhook             |
-| `LOG_CHAT`                | Chat ID for logging                 |
+| Variable                    | Description                                                              |
+|-----------------------------|--------------------------------------------------------------------------|
+| `TELEGRAM_BOT_TOKEN`        | Your bot's API token (configure with `wrangler secret put`)              |
+| `TELEGRAM_BOT_USERNAME`     | Bot's username (without `@`)                                             |
+| `ADMINS`                    | Admin user IDs — array in `wrangler.toml` or comma-separated secret      |
+| `SERVER_URL`                | Your worker's public URL                                                  |
+| `MASTER_WEBHOOK_PATH`       | Secret path for the webhook                                               |
+| `TELEGRAM_WEBHOOK_SECRET`   | **Required.** Webhook source verification + `/init` password             |
+| `LOG_CHAT`                  | Chat ID for logs and failure alerts                                       |
 
 ## 🔒 Security
 
-- Bot requires admin privileges in both source and destination channels
-- Only authorized admins can manage forwarding rules
-- Webhook URL is protected with a secret path
-- All database operations are parameterized to prevent SQL injection
+- `TELEGRAM_WEBHOOK_SECRET` is required: every webhook request must carry the matching
+  `X-Telegram-Bot-Api-Secret-Token` header. Without it the worker answers `403` to everything.
+- `/init` must be called as `/init?secret=<TELEGRAM_WEBHOOK_SECRET>`; it is refused otherwise.
+- Only authorized admins (the `ADMINS` allowlist) can manage forwarding rules.
+- Bot must be an admin in source chats. Channel destinations additionally need the
+  "Post Messages" permission; group destinations only need the bot to be an admin;
+  private chat destinations work as soon as that user has started the bot.
+- All database operations are parameterized to prevent SQL injection.
 
 ## 🐛 Troubleshooting
 
 Common issues and solutions:
 
-1. **Bot not responding**
-   - Check if bot token is correct
-   - Verify webhook is set properly
-   - Ensure bot has required permissions
+1. **Bot not responding at all (silently ignores everything)**
+   - `TELEGRAM_WEBHOOK_SECRET` is not configured or `/init` was not re-run after deploying:
+     the worker returns `403` to every webhook update.
+   - Run `curl "https://your-worker/init?secret=YOUR_WEBHOOK_SECRET"` and check it answers `OK`.
+   - Check that `SERVER_URL` and `MASTER_WEBHOOK_PATH` are set correctly.
 
-2. **Forwarding fails**
-   - Verify bot is admin in both channels
+2. **`/init` answers `403`**
+   - The `secret` query parameter is missing or does not match `TELEGRAM_WEBHOOK_SECRET`.
+
+3. **`/set` says the bot cannot post to a group**
+   - Update to the current version: `can_post_messages` only exists for channels, and older
+     versions incorrectly required it for groups too.
+
+4. **Albums arrive as separate messages**
+   - This is a Telegram limitation: bots cannot re-group copied messages. Each album item is
+     forwarded individually (in order).
+
+5. **Forwarding fails**
+   - Verify bot is admin in all involved chats
    - Check if message type is allowed in rules
-   - Look for errors in worker logs
+   - Look for errors in worker logs (forward failures are also reported to `LOG_CHAT`,
+     throttled to one alert per source→destination pair per 15 minutes)
+
+6. **`/export` / `/import`**
+   - `/export` sends a `.json` file because long rule lists exceed Telegram's 4096-character
+     message limit. Reply to that file with `/import`. Replying to a plain JSON message still works.
+   - `/import` replaces **all** existing rules; an empty `[]` clears everything.
 
 ## 🤝 Contributing
 

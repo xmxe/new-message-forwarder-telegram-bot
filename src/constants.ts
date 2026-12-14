@@ -20,7 +20,8 @@ export enum MessageType {
     AUDIO = 'a',
     VIDEO = 'v',
     PHOTO = 'p',
-    TEXT = 't'
+    TEXT = 't',
+    MEDIA_GROUP = 'm'
 }
 
 export const HELP_MESSAGE = `<b>🔄 [NMFTB] New Message Forwarder Telegram Bot</b>
@@ -41,10 +42,13 @@ export const HELP_MESSAGE = `<b>🔄 [NMFTB] New Message Forwarder Telegram Bot<
 • <code>a</code> Audio files
 • <code>d</code> Documents
 • <code>t</code> Text messages
+• <code>m</code> Albums (each item of a media group; photos/videos in an album also match p/v)
 
 <b>3️⃣ Backup & Stats</b>
-• /export - Export rules as JSON
-• /import [json] - Import rules from JSON
+• /export - Export rules as a .json file
+• /import - Import rules (reply to the exported .json file)
+• /clear - Request clearing ALL rules (starts a 10-minute window)
+• /confirm - Confirm the pending /clear (within 10 minutes)
 • /stats - View forwarding statistics
 
 <b>📝 Examples</b>
@@ -56,10 +60,10 @@ export const HELP_MESSAGE = `<b>🔄 [NMFTB] New Message Forwarder Telegram Bot<
 
 <b>💡 Tips</b>
 • Use /id to get channel IDs
-• Use commas to separate multiple channels
-• Bot must be admin in all channels
+• Use commas to separate multiple channels (no spaces)
+• Bot must be admin in all channels, and admin with "Post Messages" in channel destinations
+• Group destinations only need the bot to be an admin
+• Private chat destinations work if that user has started the bot
 • Channel IDs start with -100
-
-<b>⚠️ Important</b>
-• Be mindful of the number of rules you create. Too many rules may hit the Cloudflare Workers' limit, causing issues with forwarding.
+• Albums are forwarded item by item (Telegram bots cannot re-group copied messages)
 `;

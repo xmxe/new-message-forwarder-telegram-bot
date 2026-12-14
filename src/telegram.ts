@@ -41,13 +41,37 @@ export async function sendMessage(
     }
 }
 
-export async function setWebhook(botToken: string, url: string): Promise<WebhookResponse> {
+export async function setWebhook(botToken: string, url: string, secretToken?: string): Promise<WebhookResponse> {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url })
+        body: JSON.stringify({ url, ...(secretToken ? { secret_token: secretToken } : {}) })
     });
     return await response.json();
+}
+
+export async function sendDocument(
+    botToken: string,
+    chatId: number | string,
+    filename: string,
+    content: string,
+    caption?: string
+): Promise<WebhookResponse> {
+    try {
+        const form = new FormData();
+        form.append('chat_id', String(chatId));
+        form.append('document', new Blob([content], { type: 'application/json' }), filename);
+        if (caption) form.append('caption', caption);
+
+        const response = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+            method: 'POST',
+            body: form
+        });
+        return await response.json() as WebhookResponse;
+    } catch (error) {
+        console.error('Error sending document:', error);
+        return { ok: false, description: 'Failed to send document' };
+    }
 }
 
 export async function copyMessage(botToken: string, env: Env, fromID: string|number, messageID: string|number, toID: number|string): Promise<number> {
