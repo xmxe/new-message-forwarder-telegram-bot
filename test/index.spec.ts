@@ -226,14 +226,14 @@ describe('forwarder worker', () => {
             message: { text: '/id', from: { id: 888 }, chat: { id: 888, type: 'private' } },
         });
 
-        expect(lastReply().body.text).toContain('Chat ID');
+        expect(lastReply().body.text).toContain('聊天 ID');
     });
 
     it('accepts /command@ThisBot but ignores /command@OtherBot', async () => {
         await sendUpdate({
             message: { text: '/list@TestForwardBot', from: { id: 999 }, chat: { id: 999, type: 'private' } },
         });
-        expect(lastReply().body.text).toContain('No rules found');
+        expect(lastReply().body.text).toContain('未找到任何规则');
 
         telegramCalls.length = 0;
         // 发给别的机器人的命令不应被当成普通文本转发出去
@@ -281,7 +281,7 @@ describe('forwarder worker', () => {
             message: { text: '/set 1 2 vp', from: { id: 999 }, chat: { id: 999, type: 'private' } },
         });
 
-        expect(lastReply().body.text).toContain('forwarding loop');
+        expect(lastReply().body.text).toContain('转发循环');
         // 新规则未写入
         const rule = await testEnv.DB.prepare('SELECT * FROM forwarding WHERE source_id = 1').first<any>();
         expect(rule).toBeNull();
@@ -295,7 +295,7 @@ describe('forwarder worker', () => {
             message: { text: '/set 1 2 t', from: { id: 999 }, chat: { id: 999, type: 'private' } },
         });
 
-        expect(lastReply().body.text).toContain('forwarding loop');
+        expect(lastReply().body.text).toContain('转发循环');
         const rule = await testEnv.DB.prepare('SELECT * FROM forwarding WHERE source_id = 1').first<any>();
         expect(rule).toBeNull();
     });
@@ -305,7 +305,7 @@ describe('forwarder worker', () => {
             message: { text: '/set 1abc 2 vp', from: { id: 999 }, chat: { id: 999, type: 'private' } },
         });
 
-        expect(lastReply().body.text).toContain('Invalid arguments');
+        expect(lastReply().body.text).toContain('参数无效');
         const rule = await testEnv.DB.prepare('SELECT * FROM forwarding WHERE source_id = 1').first<any>();
         expect(rule).toBeNull();
     });
@@ -412,7 +412,7 @@ describe('forwarder worker', () => {
             message: { text: '/confirm', from: { id: 999 }, chat: { id: 999, type: 'private' } },
         });
 
-        expect(lastReply().body.text).toContain('No pending /clear');
+        expect(lastReply().body.text).toContain('没有待确认的 /clear 操作');
     });
 
     it('/import rejects a self-loop rule (source == destination)', async () => {
@@ -424,7 +424,7 @@ describe('forwarder worker', () => {
             },
         });
 
-        expect(lastReply().body.text).toContain('contains the source ID');
+        expect(lastReply().body.text).toContain('目标列表包含源 ID');
         // 规则未被改动
         const rules = await testEnv.DB.prepare('SELECT COUNT(*) as c FROM forwarding').first<any>();
         expect(rules.c).toBe(1);
@@ -438,7 +438,7 @@ describe('forwarder worker', () => {
             },
         });
 
-        expect(lastReply().body.text).toContain('Invalid type code');
+        expect(lastReply().body.text).toContain('无效的类型代码');
     });
 
     it('/import rejects a loop inside the same import batch', async () => {
@@ -452,7 +452,7 @@ describe('forwarder worker', () => {
             },
         });
 
-        expect(lastReply().body.text).toContain('forwarding loop');
+        expect(lastReply().body.text).toContain('转发循环');
         const rules = await testEnv.DB.prepare('SELECT COUNT(*) as c FROM forwarding').first<any>();
         expect(rules.c).toBe(0);
     });
@@ -470,7 +470,7 @@ describe('forwarder worker', () => {
             },
         });
 
-        expect(lastReply().body.text).toContain('imported successfully');
+        expect(lastReply().body.text).toContain('规则导入成功');
         const rules = await testEnv.DB.prepare('SELECT * FROM forwarding').all<any>();
         expect(rules.results).toHaveLength(1);
         expect(rules.results![0]).toMatchObject({ source_id: 2, destination_ids: '1' });
@@ -554,7 +554,7 @@ describe('forwarder worker', () => {
             },
         });
 
-        expect(lastReply().body.text).toContain('imported successfully');
+        expect(lastReply().body.text).toContain('规则导入成功');
         const rule = await testEnv.DB.prepare('SELECT * FROM forwarding WHERE source_id = 1').first<any>();
         expect(rule).toMatchObject({ source_id: 1, destination_ids: '2', message_types: 'vp' });
         expect(telegramCalls.some(call => call.method === 'getFile')).toBe(true);

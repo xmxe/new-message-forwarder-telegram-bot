@@ -53,11 +53,11 @@ async function logFailedForwardAlert(
         await sendMessage(
             botToken,
             env.LOG_CHAT,
-            `⚠️ Forward failed\n` +
-             `• Source: <code>${sourceId}</code> (${escapeHtml(sourceTitle)})\n` +
-             `• Message: <code>${messageId}</code>\n` +
-             `• Destination: <code>${destId}</code> (${escapeHtml(destTitle)})\n` +
-             `• (Alerts for this source→destination pair are throttled to one per 15 minutes)`,
+            `⚠️ 转发失败\n` +
+             `• 来源: <code>${sourceId}</code> (${escapeHtml(sourceTitle)})\n` +
+             `• 消息: <code>${messageId}</code>\n` +
+             `• 目标: <code>${destId}</code> (${escapeHtml(destTitle)})\n` +
+             `• （同一 源→目标 对的告警每 15 分钟最多发一条）`,
             env,
             'HTML'
         );
@@ -163,21 +163,21 @@ export async function handleWebhook(
 
         let message = '';
         if (oldStatus !== 'administrator' && newStatus === 'administrator') {
-            message = `✅ Bot was added to channel:\n` +
-                     `• Title: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
+            message = `✅ 机器人被加入频道:\n` +
+                     `• 标题: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
                      `• ID: <code>${chat.id}</code>\n` +
-                     `• Type: ${chat.type}`;
+                     `• 类型: ${chat.type}`;
         } else if (oldStatus === 'administrator' && newStatus !== 'administrator') {
             // Bot çıkarıldığında ilgili kuralları temizle:
             // - Kaynak kanal ise: kuralı tamamen sil
             // - Sadece hedef kanal ise: listeden çıkar, tüm hedefler kalkarsa kuralı sil
             await cleanupRulesForRemovedChannel(chat.id, env);
 
-            message = `❌ Bot was removed from channel:\n` +
-                     `• Title: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
+            message = `❌ 机器人被移出频道:\n` +
+                     `• 标题: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
                      `• ID: <code>${chat.id}</code>\n` +
-                     `• Type: ${chat.type}\n` +
-                     `• Related forwarding rules have been cleaned up`;
+                     `• 类型: ${chat.type}\n` +
+                     `• 相关转发规则已清理`;
         }
 
         if (message) {

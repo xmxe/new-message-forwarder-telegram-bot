@@ -51,9 +51,9 @@ export async function getChatTitle(chatId: number, env: Env): Promise<string> {
             body: JSON.stringify({ chat_id: chatId })
         });
         const result = await response.json() as TelegramChatResponse;
-        return result.ok && result.result?.title ? result.result.title : 'Unknown';
+        return result.ok && result.result?.title ? result.result.title : '未知';
     } catch {
-        return 'Unknown';
+        return '未知';
     }
 }
 
@@ -101,7 +101,7 @@ export function createTitleResolver(env: Env, maxLookups: number = MAX_TITLE_LOO
     return (chatId: number): Promise<string> => {
         let pending = cache.get(chatId);
         if (!pending) {
-            pending = cache.size < maxLookups ? getChatTitle(chatId, env) : Promise.resolve('Unknown');
+            pending = cache.size < maxLookups ? getChatTitle(chatId, env) : Promise.resolve('未知');
             cache.set(chatId, pending);
         }
         return pending;
@@ -211,7 +211,7 @@ export async function checkBotPermissions(channelIds: number[]| string[], env: E
                 });
                 const chatResult = await chatResponse.json() as TelegramChatResponse;
                 if (!chatResult.ok || !chatResult.result) {
-                    return { ok: false, error: `Could not get chat info for channel ${channelId}. Is the bot a member?` };
+                    return { ok: false, error: `无法获取聊天 ${channelId} 的信息。机器人是否已加入该聊天？` };
                 }
                 chatType = chatResult.result.type;
 
@@ -232,22 +232,22 @@ export async function checkBotPermissions(channelIds: number[]| string[], env: E
             const result = await response.json() as TelegramMemberResponse;
 
             if (!result.ok || !result.result) {
-                return { ok: false, error: `Could not get bot permissions for channel ${channelId}` };
+                return { ok: false, error: `无法获取机器人在聊天 ${channelId} 的权限` };
             }
 
             const isAdmin = result.result.status === 'administrator';
             if (!isAdmin) {
-                return { ok: false, error: `Bot is not admin in channel ${channelId}` };
+                return { ok: false, error: `机器人不是聊天 ${channelId} 的管理员` };
             }
 
-            // Source kanal için sadece admin kontrolü yeterli
+            // 源聊天只需管理员检查即可
             if (isSource) {
                 return { ok: true };
             }
 
             // 频道目标额外要求发帖权限; 群组/私聊管理员本身就能发言, 没有 can_post_messages 字段
             if (chatType === 'channel' && !result.result.can_post_messages) {
-                return { ok: false, error: `Bot cannot post messages in channel ${channelId}` };
+                return { ok: false, error: `机器人无法在频道 ${channelId} 中发布消息（缺少"发布消息"权限）` };
             }
 
             return { ok: true };
@@ -261,6 +261,6 @@ export async function checkBotPermissions(channelIds: number[]| string[], env: E
 
         return { ok: true };
     } catch (error) {
-        return { ok: false, error: `Failed to check permissions: ${error}` };
+        return { ok: false, error: `权限检查失败: ${error}` };
     }
 }

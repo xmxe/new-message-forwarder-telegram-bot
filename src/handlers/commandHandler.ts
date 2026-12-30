@@ -31,9 +31,9 @@ import { HELP_MESSAGE, MessageType } from '../constants';
 // 合法的类型代码(来自 MessageType 枚举值: d/a/v/p/t/m)
 const VALID_TYPE_CODES: string[] = Object.values(MessageType);
 
-const USAGE_SET = 'Usage: /set <sourceID> <destID[,destID...]> <types (v=video, p=photo, a=audio, d=document, t=text, m=album)>\n(multiple destinations: comma-separated, no spaces)';
-const USAGE_UNSET = 'Usage: /unset <sourceID>\n(e.g. /unset -100123456)';
-const USAGE_CHECK = 'Usage: /check <chatID>\n(e.g. /check -100123456)';
+const USAGE_SET = '用法: /set <sourceID> <destID[,destID...]> <types (v=视频, p=图片, a=音频, d=文档, t=文本, m=相册)>\n(多个目标: 逗号分隔, 不留空格)';
+const USAGE_UNSET = '用法: /unset <sourceID>\n(例如 /unset -100123456)';
+const USAGE_CHECK = '用法: /check <chatID>\n(例如 /check -100123456)';
 
 // 管理类命令: 这些命令会取消已等待的清空确认(查询类 /id /help /start 不取消)
 const CLEAR_CANCELING_COMMANDS = ['set', 'unset', 'list', 'check', 'import', 'export', 'stats'];
@@ -57,22 +57,22 @@ function parseId(value: string | undefined): number | null {
 /** 校验规则字段(/set 与 /import 同一套规则), 返回错误信息; 通过返回 null */
 function validateRuleFields(sourceId: number, des: string[], types: string): string | null {
     if (!Number.isSafeInteger(sourceId)) {
-        return `Invalid source ID. ${USAGE_SET}`;
+        return `源 ID 无效。${USAGE_SET}`;
     }
     if (des.length === 0 || des.some(id => !isChatId(id))) {
-        return `Invalid or missing destination ID(s). ${USAGE_SET}`;
+        return `目标 ID 无效或缺失。${USAGE_SET}`;
     }
     const typeStr = String(types || '');
     if (typeStr.length === 0) {
-        return `No message types given. ${USAGE_SET}`;
+        return `未指定消息类型。${USAGE_SET}`;
     }
     const invalid = Array.from(new Set(typeStr.split('').filter(ch => !VALID_TYPE_CODES.includes(ch))));
     if (invalid.length > 0) {
-        return `Invalid type code(s): ${invalid.join(', ')}. ${USAGE_SET}`;
+        return `无效的类型代码: ${invalid.join(', ')}。${USAGE_SET}`;
     }
     // 拒绝目标列表包含源 ID: 否则会形成无限自我转发循环
     if (des.some(id => Number(id) === sourceId)) {
-        return `Destination list contains the source ID (${sourceId}); forwarding a channel to itself would loop infinitely.`;
+        return `目标列表包含源 ID（${sourceId}）；频道转发给自己会形成无限循环。`;
     }
     return null;
 }
@@ -153,22 +153,22 @@ export async function handleCommand(command: ParsedCommand, message: any, env: E
     const chatId = message.chat.id;
     const userId = message.from?.id;
 
-    // /id, /help, /start tüm kullanıcılara açık (ID öğrenme ve yardım)
+    // /id, /help, /start 对所有用户开放（查 ID 和看帮助）
     if (command.name === 'id') {
-        let response = `📝 <b>Chat Information</b>\n\n`;
+        let response = `📝 <b>聊天信息</b>\n\n`;
 
         // Chat ID
-        response += `• Chat ID: <code>${chatId}</code>\n`;
-        response += `• Type: <code>${message.chat.type}</code>\n`;
+        response += `• 聊天 ID: <code>${chatId}</code>\n`;
+        response += `• 类型: <code>${message.chat.type}</code>\n`;
 
-        // Kullanıcı bilgisi
+        // 用户信息
         if (userId) {
-            response += `• User ID: <code>${userId}</code>\n`;
+            response += `• 用户 ID: <code>${userId}</code>\n`;
         }
 
-        // Kanal/Grup başlığı
+        // 频道/群组标题
         if (message.chat.title) {
-            response += `• Title: <code>${escapeHtml(message.chat.title)}</code>\n`;
+            response += `• 标题: <code>${escapeHtml(message.chat.title)}</code>\n`;
         }
 
         await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, response, env, 'HTML');
@@ -180,12 +180,12 @@ export async function handleCommand(command: ParsedCommand, message: any, env: E
         return new Response('OK');
     }
 
-    // Diğer komutlar için yetki kontrolü
+    // 其它命令的权限检查
     if (!isAuthorized(userId, env)) {
         await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-            `❌ You're not authorized to use this bot.\n` +
-            `Ask an admin to add your user ID to the allowlist.\n` +
-            `(Send /id in this chat to see your ID)`, env, 'HTML');
+            `❌ 你无权使用此机器人。\n` +
+            `请联系管理员将你的用户 ID 加入白名单。\n` +
+            `（在此聊天发送 /id 可查看你的 ID）`, env, 'HTML');
         return new Response('OK');
     }
 
@@ -201,15 +201,15 @@ export async function handleCommand(command: ParsedCommand, message: any, env: E
             const sourceId = parseId(sourceStr);
 
             if (command.args.length !== 3 || sourceId === null) {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Invalid arguments.\n${USAGE_SET}`, env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 参数无效。\n${USAGE_SET}`, env, 'HTML');
                 return new Response('OK');
             }
 
             const result = await setForward(sourceId, normalizeDestinationIds(destinationsStr), types || '', env);
             if (result.ok) {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ Forwarding rules have been set successfully.', env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ 转发规则设置成功。', env, 'HTML');
             } else {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error: ${result.error}`, env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 错误: ${result.error}`, env, 'HTML');
             }
             return new Response('OK');
         }
@@ -217,15 +217,15 @@ export async function handleCommand(command: ParsedCommand, message: any, env: E
         case 'unset': {
             const sourceId = parseId(command.args[0]);
             if (command.args.length !== 1 || sourceId === null) {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Invalid source ID.\n${USAGE_UNSET}`, env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 源 ID 无效。\n${USAGE_UNSET}`, env, 'HTML');
                 return new Response('OK');
             }
 
             const result = await unsetForward(sourceId, env);
             if (result.ok) {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ Forwarding rule has been removed successfully.', env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ 转发规则删除成功。', env, 'HTML');
             } else {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error: ${result.error}`, env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 错误: ${result.error}`, env, 'HTML');
             }
             return new Response('OK');
         }
@@ -236,7 +236,7 @@ export async function handleCommand(command: ParsedCommand, message: any, env: E
         case 'check': {
             const channelId = parseId(command.args[0]);
             if (command.args.length !== 1 || channelId === null) {
-                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Invalid chat ID.\n${USAGE_CHECK}`, env, 'HTML');
+                await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 聊天 ID 无效。\n${USAGE_CHECK}`, env, 'HTML');
                 return new Response('OK');
             }
             await checkChannel(channelId, env, chatId);
@@ -279,7 +279,7 @@ async function clearAllForwardingRules(env: Env, chatId: number): Promise<Respon
         const ruleCount = Number(count?.c || 0);
 
         if (ruleCount === 0) {
-            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 No forwarding rules to clear.', env, 'HTML');
+            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 没有需要清空的转发规则。', env, 'HTML');
             return new Response('OK');
         }
 
@@ -289,16 +289,16 @@ async function clearAllForwardingRules(env: Env, chatId: number): Promise<Respon
             .run();
 
         await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-            `⚠️ <b>Clear pending</b>\n` +
-            `This will delete <b>${ruleCount}</b> forwarding rule(s).\n` +
-            `Reply with <code>/confirm</code> within <b>10 minutes</b> to proceed.\n` +
-            `Sending any other command cancels this — run /clear again to restart.`,
+            `⚠️ <b>待确认清空</b>\n` +
+            `此操作将删除 <b>${ruleCount}</b> 条转发规则。\n` +
+            `请在 <b>10 分钟</b>内回复 <code>/confirm</code> 以执行。\n` +
+            `发送其它任何命令都会取消此操作 —— 重新运行 /clear 可再次发起。`,
             env, 'HTML');
         return new Response('OK');
     } catch (error) {
         console.error('Error clearing rules:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error: ${reason}`, env, 'HTML');
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 错误: ${reason}`, env, 'HTML');
         return new Response('OK');
     }
 }
@@ -310,7 +310,7 @@ async function confirmClearAllForwardingRules(env: Env, chatId: number): Promise
 
         if (!pending) {
             await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-                `❌ No pending /clear to confirm.\nSend /clear first to start the 10-minute window.`, env, 'HTML');
+                `❌ 没有待确认的 /clear 操作。\n请先发送 /clear 开启 10 分钟确认窗口。`, env, 'HTML');
             return new Response('OK');
         }
 
@@ -318,7 +318,7 @@ async function confirmClearAllForwardingRules(env: Env, chatId: number): Promise
         if (ageMs > 10 * 60 * 1000) {
             await env.DB.prepare('DELETE FROM pending_clear').run();
             await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-                `⌛ The 10-minute window has expired.\nSend /clear to start a new one.`, env, 'HTML');
+                `⌛ 10 分钟确认窗口已过期。\n请重新发送 /clear 开始新的窗口。`, env, 'HTML');
             return new Response('OK');
         }
 
@@ -329,12 +329,12 @@ async function confirmClearAllForwardingRules(env: Env, chatId: number): Promise
         ]);
         await env.DB.prepare('DELETE FROM pending_clear').run();
 
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ All forwarding rules have been cleared.', env, 'HTML');
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ 所有转发规则已清空。', env, 'HTML');
         return new Response('OK');
     } catch (error) {
         console.error('Error confirming clear:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error: ${reason}`, env, 'HTML');
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 错误: ${reason}`, env, 'HTML');
         return new Response('OK');
     }
 }
@@ -375,7 +375,7 @@ async function setForward(sourceId: number, destinationIds: string[], types: str
 
         const loop = findForwardingLoop(graph, sourceId, numericDestIds);
         if (loop) {
-            return { ok: false, error: `Refusing to create a forwarding loop: ${loop.join(' → ')}` };
+            return { ok: false, error: `拒绝创建转发循环: ${loop.join(' → ')}` };
         }
 
         // 删除旧规则与写入新规则放在同一批里, 避免中途失败出现"旧规则已删、新规则没写"的空档
@@ -387,8 +387,8 @@ async function setForward(sourceId: number, destinationIds: string[], types: str
 
         return { ok: true };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        return { ok: false, error: `Failed to set forward rules: ${errorMessage}` };
+        const errorMessage = error instanceof Error ? error.message : '未知错误';
+        return { ok: false, error: `设置转发规则失败: ${errorMessage}` };
     }
 }
 
@@ -403,7 +403,7 @@ async function unsetForward(sourceId: number, env: Env): Promise<{
             .first();
 
         if (!existingRule || existingRule.count === 0) {
-            return { ok: false, error: `No forwarding rule found for Source ID ${sourceId}` };
+            return { ok: false, error: `未找到源 ID ${sourceId} 的转发规则` };
         }
 
         await env.DB.batch([
@@ -413,8 +413,8 @@ async function unsetForward(sourceId: number, env: Env): Promise<{
 
         return { ok: true };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        return { ok: false, error: `Failed to remove forwarding rule: ${errorMessage}` };
+        const errorMessage = error instanceof Error ? error.message : '未知错误';
+        return { ok: false, error: `删除转发规则失败: ${errorMessage}` };
     }
 }
 
@@ -423,7 +423,7 @@ async function listForwardingRules(env: Env, chatId: number): Promise<Response> 
         const rules = await env.DB.prepare('SELECT * FROM forwarding ORDER BY source_id').all<ForwardingRule>();
 
         if (!rules.results?.length) {
-            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 No rules found', env, 'HTML');
+            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 未找到任何规则', env, 'HTML');
             return new Response('OK');
         }
 
@@ -444,30 +444,30 @@ async function listForwardingRules(env: Env, chatId: number): Promise<Response> 
         await Promise.all(Array.from(allIds).map(async id => {
             titles.set(id, await resolveTitle(id));
         }));
-        const titleOf = (id: number) => escapeHtml(titles.get(id) ?? 'Unknown');
+        const titleOf = (id: number) => escapeHtml(titles.get(id) ?? '未知');
 
         // 每行都是自闭合的 HTML, 方便超长时按行拆成多条消息
         const lines: string[] = [];
         for (const rule of parsed) {
-            lines.push(`📡 From: <code>${rule.sourceId}</code> (${titleOf(rule.sourceId)})`);
+            lines.push(`📡 来源: <code>${rule.sourceId}</code> (${titleOf(rule.sourceId)})`);
             for (const destId of rule.destinations) {
-                lines.push(`├ To: <code>${destId}</code> (${titleOf(Number(destId))})`);
+                lines.push(`├ 目标: <code>${destId}</code> (${titleOf(Number(destId))})`);
             }
-            lines.push(`└ Types: <code>${escapeHtml(rule.types)}</code>`);
+            lines.push(`└ 类型: <code>${escapeHtml(rule.types)}</code>`);
             lines.push('');
         }
 
         await sendChunked(
             env,
             chatId,
-            `<b>📋 Active Rules:</b>\n\n${lines.join('\n')}`,
-            `<b>📋 Active Rules</b> (continued)\n\n`
+            `<b>📋 当前生效的规则:</b>\n\n${lines.join('\n')}`,
+            `<b>📋 当前生效的规则</b>（续）\n\n`
         );
         return new Response('OK');
     } catch (error) {
         console.error('Error listing rules:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error listing rules: ${reason}`, env);
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 列出规则失败: ${reason}`, env);
         return new Response('OK');
     }
 }
@@ -493,38 +493,38 @@ async function checkChannel(channelId: number, env: Env, chatId: number): Promis
 
         if (chatResult.ok && chatResult.result) {
             const chat = chatResult.result;
-            const message = `<b>📊 Channel Information</b>\n\n` +
-                `<b>Basic Info:</b>\n` +
-                `├ Title: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
+            const message = `<b>📊 频道信息</b>\n\n` +
+                `<b>基本信息:</b>\n` +
+                `├ 标题: <code>${escapeHtml(chat.title ?? '')}</code>\n` +
                 `├ ID: <code>${chat.id}</code>\n` +
-                `├ Type: <code>${chat.type}</code>\n` +
-                `└ Link: ${chat.invite_link || 'N/A'}\n\n` +
+                `├ 类型: <code>${chat.type}</code>\n` +
+                `└ 链接: ${chat.invite_link || '无'}\n\n` +
 
-                `<b>Settings:</b>\n` +
-                `├ Visible History: ${chat.has_visible_history ? '✅' : '❌'}\n` +
-                `├ Paid Media: ${chat.can_send_paid_media ? '✅' : '❌'}\n` +
-                `├ Reactions: ${chat.available_reactions?.length ? '✅' : '❌'}\n` +
-                `└ Max Reactions: ${chat.max_reaction_count || '0'}\n\n` +
+                `<b>设置:</b>\n` +
+                `├ 可见历史: ${chat.has_visible_history ? '✅' : '❌'}\n` +
+                `├ 付费媒体: ${chat.can_send_paid_media ? '✅' : '❌'}\n` +
+                `├ 表情回应: ${chat.available_reactions?.length ? '✅' : '❌'}\n` +
+                `└ 最大回应数: ${chat.max_reaction_count || '0'}\n\n` +
 
-                `<b>Bot Permissions:</b>\n` +
-                `├ Status: <code>${memberResult.ok ? memberResult.result?.status || 'N/A' : 'Error'}</code>\n` +
-                `├ Post Messages: ${memberResult.result?.can_post_messages ? '✅' : '❌'}\n` +
-                `├ Edit Messages: ${memberResult.result?.can_edit_messages ? '✅' : '❌'}\n` +
-                `├ Delete Messages: ${memberResult.result?.can_delete_messages ? '✅' : '❌'}\n` +
-                `├ Invite Users: ${memberResult.result?.can_invite_users ? '✅' : '❌'}\n` +
-                `├ Manage Chat: ${memberResult.result?.can_manage_chat ? '✅' : '❌'}\n` +
-                `└ Change Info: ${memberResult.result?.can_change_info ? '✅' : '❌'}`;
+                `<b>机器人权限:</b>\n` +
+                `├ 状态: <code>${memberResult.ok ? memberResult.result?.status || '无' : '错误'}</code>\n` +
+                `├ 发布消息: ${memberResult.result?.can_post_messages ? '✅' : '❌'}\n` +
+                `├ 编辑消息: ${memberResult.result?.can_edit_messages ? '✅' : '❌'}\n` +
+                `├ 删除消息: ${memberResult.result?.can_delete_messages ? '✅' : '❌'}\n` +
+                `├ 邀请用户: ${memberResult.result?.can_invite_users ? '✅' : '❌'}\n` +
+                `├ 管理聊天: ${memberResult.result?.can_manage_chat ? '✅' : '❌'}\n` +
+                `└ 修改信息: ${memberResult.result?.can_change_info ? '✅' : '❌'}`;
 
             await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, message, env, 'HTML');
         } else {
             await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-                `❌ Couldn't get information for chat ${channelId}.\n` +
-                `Most likely the bot is not a member of that chat (or the ID is wrong).`, env);
+                `❌ 无法获取聊天 ${channelId} 的信息。\n` +
+                `最可能的原因是机器人不是该聊天的成员（或 ID 写错了）。`, env);
         }
     } catch (error) {
         console.error('Error checking channel:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error checking channel: ${reason}`, env);
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 检查频道失败: ${reason}`, env);
     }
 }
 
@@ -541,18 +541,18 @@ async function importRulesFromReply(message: any, env: Env, chatId: number): Pro
 
     if (!jsonData) {
         await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-            `❌ /import needs the exported JSON.\n` +
-            `How to import:\n` +
-            `1. Send /export to get the current rules as a .json file\n` +
-            `2. Reply to that file with /import`, env);
+            `❌ /import 需要导出得到的 JSON。\n` +
+            `导入方法:\n` +
+            `1. 发送 /export 获取当前规则的 .json 文件\n` +
+            `2. 对该文件回复 /import`, env);
         return new Response('OK');
     }
 
     const result = await importRules(jsonData, env);
     if (result.ok) {
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ Rules imported successfully (all previous rules were replaced)', env, 'HTML');
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '✅ 规则导入成功（所有原有规则已被替换）', env, 'HTML');
     } else {
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error: ${result.error}`, env, 'HTML');
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 错误: ${result.error}`, env, 'HTML');
     }
     return new Response('OK');
 }
@@ -565,11 +565,11 @@ async function importRules(jsonData: string, env: Env): Promise<{
     try {
         rules = JSON.parse(jsonData);
     } catch {
-        return { ok: false, error: 'The exported file/message is not valid JSON' };
+        return { ok: false, error: '导出的文件/消息不是有效的 JSON' };
     }
 
     if (!Array.isArray(rules)) {
-        return { ok: false, error: 'Expected a JSON array of rules, e.g. [{...}, ...]' };
+        return { ok: false, error: '需要 JSON 规则数组，例如 [{...}, ...]' };
     }
 
     try {
@@ -583,7 +583,7 @@ async function importRules(jsonData: string, env: Env): Promise<{
 
             const fieldError = validateRuleFields(sourceId, desIds, typeStr);
             if (fieldError) {
-                return { ok: false, error: `Rule #${i + 1}: ${fieldError}` };
+                return { ok: false, error: `规则 #${i + 1}: ${fieldError}` };
             }
             normalized.push({ source_id: sourceId, destination_ids: desIds.join(','), message_types: typeStr });
         }
@@ -593,7 +593,7 @@ async function importRules(jsonData: string, env: Env): Promise<{
         const graph = new Map<number, number[]>();
         for (const rule of normalized) {
             if (graph.has(rule.source_id)) {
-                return { ok: false, error: `Duplicate rule for source ID ${rule.source_id} in the imported JSON` };
+                return { ok: false, error: `导入的 JSON 中源 ID ${rule.source_id} 存在重复规则` };
             }
             graph.set(rule.source_id, rule.destination_ids.split(',').map(id => Number(id.trim())));
         }
@@ -602,7 +602,7 @@ async function importRules(jsonData: string, env: Env): Promise<{
             if (loop) {
                 return {
                     ok: false,
-                    error: `Import would create a forwarding loop: ${loop.join(' → ')}. No rules were changed.`
+                    error: `导入将产生转发循环: ${loop.join(' → ')}。未修改任何规则。`
                 };
             }
         }
@@ -653,8 +653,8 @@ async function importRules(jsonData: string, env: Env): Promise<{
 
         return { ok: true };
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        return { ok: false, error: `Failed to import rules: ${errorMessage}` };
+        const errorMessage = error instanceof Error ? error.message : '未知错误';
+        return { ok: false, error: `导入规则失败: ${errorMessage}` };
     }
 }
 
@@ -664,7 +664,7 @@ async function exportRules(env: Env, chatId: number): Promise<Response> {
         const count = rules.results?.length || 0;
 
         if (count === 0) {
-            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 No rules to export.', env, 'HTML');
+            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📝 没有可导出的规则。', env, 'HTML');
             return new Response('OK');
         }
 
@@ -676,18 +676,18 @@ async function exportRules(env: Env, chatId: number): Promise<Response> {
             chatId,
             filename,
             jsonData,
-            `📦 Exported ${count} rule(s). Reply to this file with /import.`
+            `📦 已导出 ${count} 条规则。对该文件回复 /import 即可导入。`
         );
 
         if (!result.ok) {
             await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId,
-                `❌ Export failed: ${result.description ?? 'unknown error'}`, env);
+                `❌ 导出失败: ${result.description ?? '未知错误'}`, env);
         }
         return new Response('OK');
     } catch (error) {
         console.error('Error exporting rules:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error exporting rules: ${reason}`, env);
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 导出规则失败: ${reason}`, env);
         return new Response('OK');
     }
 }
@@ -702,7 +702,7 @@ async function getStats(env: Env, chatId: number): Promise<Response> {
         `).all<StatsRow>();
 
         if (!stats.results?.length) {
-            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📊 No statistics available', env, 'HTML');
+            await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, '📊 暂无统计数据', env, 'HTML');
             return new Response('OK');
         }
 
@@ -712,7 +712,7 @@ async function getStats(env: Env, chatId: number): Promise<Response> {
             sourceId: Number(row.source_id),
             destinations: String(row.destination_ids || '').split(',').map(id => id.trim()).filter(id => id !== ''),
             totalForwards: Number(row.total_forwards) || 0,
-            lastForward: String(row.last_forward || 'Never')
+            lastForward: String(row.last_forward || '从未')
         }));
 
         const allIds = new Set<number>();
@@ -724,30 +724,30 @@ async function getStats(env: Env, chatId: number): Promise<Response> {
         await Promise.all(Array.from(allIds).map(async id => {
             titles.set(id, await resolveTitle(id));
         }));
-        const titleOf = (id: number) => escapeHtml(titles.get(id) ?? 'Unknown');
+        const titleOf = (id: number) => escapeHtml(titles.get(id) ?? '未知');
 
         const lines: string[] = [];
         for (const row of parsed) {
-            lines.push(`📊 Source: <code>${row.sourceId}</code> (${titleOf(row.sourceId)})`);
+            lines.push(`📊 来源: <code>${row.sourceId}</code> (${titleOf(row.sourceId)})`);
             for (const destId of row.destinations) {
-                lines.push(`├ Destination: <code>${destId}</code> (${titleOf(Number(destId))})`);
+                lines.push(`├ 目标: <code>${destId}</code> (${titleOf(Number(destId))})`);
             }
-            lines.push(`├ Total Forwards: ${row.totalForwards}`);
-            lines.push(`└ Last Forward: ${escapeHtml(row.lastForward)}`);
+            lines.push(`├ 累计转发: ${row.totalForwards}`);
+            lines.push(`└ 最近转发: ${escapeHtml(row.lastForward)}`);
             lines.push('');
         }
 
         await sendChunked(
             env,
             chatId,
-            `<b>📊 Forwarding Statistics</b>\n\n${lines.join('\n')}`,
-            `<b>📊 Forwarding Statistics</b> (continued)\n\n`
+            `<b>📊 转发统计</b>\n\n${lines.join('\n')}`,
+            `<b>📊 转发统计</b>（续）\n\n`
         );
         return new Response('OK');
     } catch (error) {
         console.error('Error fetching stats:', error);
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ Error getting statistics: ${reason}`, env);
+        const reason = error instanceof Error ? error.message : '未知错误';
+        await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, `❌ 获取统计信息失败: ${reason}`, env);
         return new Response('OK');
     }
 }

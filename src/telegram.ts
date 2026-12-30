@@ -37,7 +37,7 @@ export async function sendMessage(
         return await response.json();
     } catch (error) {
         console.error('Error sending message:', error);
-        return { ok: false, error: 'Failed to send message' };
+        return { ok: false, error: '消息发送失败' };
     }
 }
 
@@ -70,7 +70,7 @@ export async function sendDocument(
         return await response.json() as WebhookResponse;
     } catch (error) {
         console.error('Error sending document:', error);
-        return { ok: false, description: 'Failed to send document' };
+        return { ok: false, description: '文件发送失败' };
     }
 }
 

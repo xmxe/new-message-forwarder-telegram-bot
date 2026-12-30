@@ -24,46 +24,46 @@ export enum MessageType {
     MEDIA_GROUP = 'm'
 }
 
-export const HELP_MESSAGE = `<b>🔄 [NMFTB] New Message Forwarder Telegram Bot</b>
-<i>Automatically forward new messages between channels & groups & users</i>
+export const HELP_MESSAGE = `<b>🔄 [NMFTB] 新消息转发机器人</b>
+<i>自动在频道 / 群组 / 用户之间转发新消息</i>
 
-<b>📚 Commands</b>
+<b>📚 命令列表</b>
 
-<b>1️⃣ Channel Management</b>
-• /set [from] [to] [types] - Set forwarding rules
-• /unset [from] - Remove forwarding rules
-• /list - Show all active rules
-• /check [id] - Check channel details
-• /id - Get current chat/channel ID
+<b>1️⃣ 频道管理</b>
+• /set [来源] [目标] [类型] - 设置转发规则
+• /unset [来源] - 删除转发规则
+• /list - 查看所有生效的规则
+• /check [id] - 查看频道详情
+• /id - 获取当前聊天/频道 ID
 
-<b>2️⃣ Message Types</b>
-• <code>v</code> Videos
-• <code>p</code> Photos
-• <code>a</code> Audio files
-• <code>d</code> Documents
-• <code>t</code> Text messages
-• <code>m</code> Albums (each item of a media group; photos/videos in an album also match p/v)
+<b>2️⃣ 消息类型代码</b>
+• <code>v</code> 视频
+• <code>p</code> 图片
+• <code>a</code> 音频文件
+• <code>d</code> 文档
+• <code>t</code> 文本消息
+• <code>m</code> 相册（媒体组中的每一项；相册里的图片/视频也会同时匹配 p/v）
 
-<b>3️⃣ Backup & Stats</b>
-• /export - Export rules as a .json file
-• /import - Import rules (reply to the exported .json file)
-• /clear - Request clearing ALL rules (starts a 10-minute window)
-• /confirm - Confirm the pending /clear (within 10 minutes)
-• /stats - View forwarding statistics
+<b>3️⃣ 备份与统计</b>
+• /export - 将规则导出为 .json 文件
+• /import - 导入规则（对导出的 .json 文件回复该命令）
+• /clear - 申请清空全部规则（开启 10 分钟确认窗口）
+• /confirm - 确认待执行的 /clear（须在 10 分钟内）
+• /stats - 查看转发统计
 
-<b>📝 Examples</b>
-1. Forward all media:
+<b>📝 示例</b>
+1. 转发所有媒体：
 <code>/set -100123 -100456 vpadt</code>
 
-2. Multiple destinations:
+2. 多个目标：
 <code>/set -100123 -100456,-100789 vp</code>
 
-<b>💡 Tips</b>
-• Use /id to get channel IDs
-• Use commas to separate multiple channels (no spaces)
-• Bot must be admin in all channels, and admin with "Post Messages" in channel destinations
-• Group destinations only need the bot to be an admin
-• Private chat destinations work if that user has started the bot
-• Channel IDs start with -100
-• Albums are forwarded item by item (Telegram bots cannot re-group copied messages)
+<b>💡 提示</b>
+• 用 /id 获取频道 ID
+• 多个频道之间用逗号分隔（不要留空格）
+• 机器人必须是所有相关聊天中的管理员；频道目标还需拥有“发布消息”权限
+• 群组目标只需机器人是管理员即可
+• 私聊目标：只要该用户已启动过机器人即可
+• 频道 ID 以 -100 开头
+• 相册按条目逐项转发（Telegram 机器人无法把已复制的消息重新组合成相册）
 `;
